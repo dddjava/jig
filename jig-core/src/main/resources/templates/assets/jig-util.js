@@ -237,12 +237,13 @@ globalThis.Jig.util = (() => {
     function resolveDocFilesPath(reference, sourceDirectory) {
         // スキーム付きの URL やルート相対のパスは利用者が意図した場所を指しているので触らない
         if (reference.startsWith("/") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(reference)) return null;
-        // 解決にだけ使う架空のオリジン。URL の解決規則により ../ はこのルートより上に出ない
-        const origin = "https://jig.invalid";
-        const url = new URL(reference, `${origin}/${sourceDirectory ? sourceDirectory + "/" : ""}`);
-        const directories = url.pathname.split("/").slice(1, -1);
-        if (!directories.includes("doc-files")) return null;
-        return `doc-files${url.pathname}${url.search}${url.hash}`;
+        // 解決にだけ使う架空の URL。ソースの起点を /root/ に置き、../ で起点より上に出たものは書き換えない
+        const rootPath = "/root/";
+        const url = new URL(reference, `https://jig.invalid${rootPath}${sourceDirectory ? sourceDirectory + "/" : ""}`);
+        if (!url.pathname.startsWith(rootPath)) return null;
+        const relativePath = url.pathname.slice(rootPath.length);
+        if (!relativePath.split("/").slice(0, -1).includes("doc-files")) return null;
+        return `doc-files/${relativePath}${url.search}${url.hash}`;
     }
 
     return {

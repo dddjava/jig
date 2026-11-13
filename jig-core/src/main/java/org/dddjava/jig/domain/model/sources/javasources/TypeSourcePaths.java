@@ -4,11 +4,10 @@ import org.dddjava.jig.domain.model.data.packages.PackageId;
 import org.dddjava.jig.domain.model.data.types.TypeId;
 
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 /**
  * 型・パッケージとJavaソースファイルパスの対応。
@@ -38,10 +37,8 @@ public record TypeSourcePaths(Map<TypeId, Path> typeMap, Map<PackageId, Path> pa
     public Optional<String> sourceDirectory(Path sourcePath) {
         return javaSourceBasePaths.stream()
                 .filter(sourcePath::startsWith)
-                .findFirst()
-                .map(basePath -> StreamSupport.stream(basePath.relativize(sourcePath.getParent()).spliterator(), false)
-                        .map(Path::toString)
-                        .filter(name -> !name.isEmpty())
-                        .collect(Collectors.joining("/")));
+                // 起点が入れ子に指定されていても、パッケージのディレクトリになるよう最も深い起点を使う
+                .max(Comparator.comparingInt(Path::getNameCount))
+                .map(basePath -> basePath.relativize(sourcePath.getParent()).toString().replace('\\', '/'));
     }
 }

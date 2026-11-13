@@ -51,12 +51,13 @@ public class ClassOrJavaSourceCollector {
         Map<JavaFileType, List<Path>> javaFiles = new EnumMap<>(JavaFileType.class);
         Map<String, DocFile> docFiles = new LinkedHashMap<>();
         for (Path basePath : sourceBasePaths.javaSourceBasePaths()) {
-            Map<JavaFileType, List<Path>> collected = collectSourcePathList(basePath, path -> true).stream()
+            // 種別の判定はファイル属性を読むため、名前だけで絞り込んでから行う
+            Map<JavaFileType, List<Path>> collected = collectSourcePathList(basePath, path -> isJavaFileName(path) || isUnderDocFiles(basePath.relativize(path))).stream()
                     .flatMap(path -> javaFileType(basePath, path).map(type -> Map.entry(type, path)).stream())
                     .collect(groupingBy(Map.Entry::getKey, mapping(Map.Entry::getValue, toList())));
             collected.forEach((type, paths) -> javaFiles.computeIfAbsent(type, key -> new ArrayList<>()).addAll(paths));
             collected.getOrDefault(JavaFileType.DocFile, List.of()).forEach(path -> {
-                var docFile = new DocFile(slashSeparated(basePath.relativize(path)), path);
+                var docFile = new DocFile(basePath.relativize(path).toString().replace('\\', '/'), path);
                 var existing = docFiles.putIfAbsent(docFile.relativePath(), docFile);
                 if (existing != null) {
                     // 同じFQNのクラスが複数ある場合（JigTypes）と同じく、先に見つかった方を採用する
@@ -77,11 +78,10 @@ public class ClassOrJavaSourceCollector {
             // シンボリックリンクはリンク先の実体が出力に含まれてしまうため対象外にする
             return Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) ? Optional.of(JavaFileType.DocFile) : Optional.empty();
         }
-        String fileName = path.getFileName().toString();
-        if (!fileName.endsWith(".java")) {
+        if (!isJavaFileName(path)) {
             return Optional.empty();
         }
-        return Optional.of(switch (fileName) {
+        return Optional.of(switch (path.getFileName().toString()) {
             case "package-info.java" -> JavaFileType.PackageInfoFile;
             case "module-info.java" -> JavaFileType.ModuleInfoFile;
             default -> JavaFileType.JavaFile;
@@ -97,10 +97,8 @@ public class ClassOrJavaSourceCollector {
                 .anyMatch(name -> name.toString().equals(DOC_FILES_DIRECTORY_NAME));
     }
 
-    private static String slashSeparated(Path relativePath) {
-        return StreamSupport.stream(relativePath.spliterator(), false)
-                .map(Path::toString)
-                .collect(joining("/"));
+    private static boolean isJavaFileName(Path path) {
+        return path.getFileName().toString().endsWith(".java");
     }
 
     private List<Path> collectSourcePathList(Path basePath, Predicate<Path> filter) {

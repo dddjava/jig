@@ -289,8 +289,12 @@ test.describe('jig-util.js', () => {
             });
         }
 
-        test('../ を重ねても doc-files/ より上には出ない', () => {
-            assert.equal(sut('../../../../doc-files/x.png', 'com/example'), 'doc-files/doc-files/x.png');
+        test('../ でソースの起点まで戻った doc-files はデフォルトパッケージのものとして解決する', () => {
+            assert.equal(sut('../../doc-files/x.png', 'com/example'), 'doc-files/doc-files/x.png');
+        });
+
+        test('../ でソースの起点より上に出る参照は書き換えない', () => {
+            assert.equal(sut('../../../doc-files/x.png', 'com/example'), null);
         });
 
         for (const reference of [

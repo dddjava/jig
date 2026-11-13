@@ -121,4 +121,16 @@ class GlossaryDataAdapterTest {
         assertTrue(json.contains("\"sourceDirectories\":"), json);
         assertTrue(json.contains("\"example.order.Order\":\"example/order\""), json);
     }
+
+    @Test
+    void 起点が入れ子に指定されていても最も深い起点からのディレクトリにする() {
+        var outer = Path.of("/repo/src").toAbsolutePath();
+        var inner = outer.resolve("main/java");
+        var paths = new TypeSourcePaths(
+                Map.of(TypeId.valueOf("example.Foo"), inner.resolve("example/Foo.java")),
+                Map.of(),
+                List.of(outer, inner));
+
+        assertEquals(Map.of("example.Foo", "example"), GlossaryDataAdapter.sourceDirectories(paths));
+    }
 }

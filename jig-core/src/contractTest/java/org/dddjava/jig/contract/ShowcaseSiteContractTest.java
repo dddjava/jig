@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -100,5 +101,17 @@ class ShowcaseSiteContractTest {
         String data = GeneratedSite.read(OUTPUT_DIRECTORY.resolve("data").resolve("domain-data.js"));
 
         assertTrue(data.contains("showcase.domain.order.Order"), () -> "解析した型が出力にありません: " + data);
+    }
+
+    /**
+     * 説明文中の相対参照（doc-files/xxx）はこの配置を前提に解決するため、ソースと同じ相対配置で内容を変えずに置く。
+     */
+    @Test
+    void Javadocのdoc_filesはソースと同じ相対配置で出力される() throws IOException {
+        String relativePath = "showcase/domain/order/doc-files/order-status.png";
+
+        assertEquals(-1L, Files.mismatch(
+                ShowcaseSite.sources().resolve(relativePath),
+                OUTPUT_DIRECTORY.resolve("doc-files").resolve(relativePath)));
     }
 }

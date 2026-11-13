@@ -33,7 +33,14 @@ final class ShowcaseSite {
      * @return 生成されたドキュメント
      */
     static List<JigDocument> generateTo(Path outputDirectory) {
-        return generate(outputDirectory, new SourceBasePath(List.of(fixture().sources())));
+        return generate(outputDirectory, new SourceBasePath(List.of(sources())));
+    }
+
+    /**
+     * 解析に渡すJavaソースの場所。
+     */
+    static Path sources() {
+        return fixture().sources();
     }
 
     /**

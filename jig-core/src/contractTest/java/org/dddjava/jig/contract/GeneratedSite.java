@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 /**
  * 生成済みサイトの内容を、実行のたびに変わる値を伏せて読み出す。
@@ -25,12 +26,13 @@ final class GeneratedSite {
     /**
      * 相対パスごとの内容を並べる。
      *
-     * @param excludedFileNames 比較対象から外すファイル名
+     * @param excludedNames 比較対象から外すファイル名、またはディレクトリ名（配下を全て外す）
      */
-    static String normalizedContents(Path siteDirectory, Set<String> excludedFileNames) {
+    static String normalizedContents(Path siteDirectory, Set<String> excludedNames) {
         try (var paths = Files.walk(siteDirectory)) {
             List<Path> files = paths.filter(Files::isRegularFile)
-                    .filter(file -> !excludedFileNames.contains(file.getFileName().toString()))
+                    .filter(file -> StreamSupport.stream(siteDirectory.relativize(file).spliterator(), false)
+                            .noneMatch(name -> excludedNames.contains(name.toString())))
                     .sorted()
                     .collect(Collectors.toList());
             if (files.isEmpty()) {

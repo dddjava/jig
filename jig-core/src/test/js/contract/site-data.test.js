@@ -6,7 +6,10 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {assertSiteGenerated, loadData} = require('./site-directory');
+const fs = require('node:fs');
+const path = require('node:path');
+const {SITE_DIRECTORY, assertSiteGenerated, loadData} = require('./site-directory');
+const jigUtil = require('../../../main/resources/templates/assets/jig-util.js');
 
 test.describe('生成サイトとブラウザ資産の境界', () => {
 
@@ -56,6 +59,17 @@ test.describe('生成サイトとブラウザ資産の境界', () => {
             const terms = Object.values(glossaryData.terms);
             assert.ok(terms.length > 0);
             assert.ok(JSON.stringify(terms).includes('注文番号'));
+        });
+
+        test('説明文中の doc-files への参照は、生成サイトに置かれたファイルへ解決される', () => {
+            const {glossaryData} = loadData('glossary-data.js');
+            const orderFqn = 'showcase.domain.order.Order';
+            const reference = glossaryData.terms[orderFqn].description.match(/src="([^"]+)"/)?.[1];
+            assert.equal(reference, 'doc-files/order-status.png', 'Javadoc の img がそのまま説明文に届いていません');
+
+            const resolved = jigUtil.resolveDocFilesPath(reference, glossaryData.sourceDirectories[orderFqn]);
+
+            assert.ok(fs.existsSync(path.join(SITE_DIRECTORY, resolved)), `解決先にファイルがありません: ${resolved}`);
         });
 
         test('ナビゲーションのデータは各ページへのリンクを持つ', () => {

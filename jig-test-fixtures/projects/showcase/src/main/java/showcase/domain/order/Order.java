@@ -4,6 +4,10 @@ import showcase.domain.customer.CustomerId;
 
 /**
  * 注文
+ *
+ * 状態の遷移は次のとおり。
+ *
+ * <img src="doc-files/order-status.png" alt="注文状態の遷移">
  */
 public class Order {
 

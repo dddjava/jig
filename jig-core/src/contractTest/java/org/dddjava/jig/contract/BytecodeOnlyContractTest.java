@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
@@ -48,10 +49,10 @@ class BytecodeOnlyContractTest {
     }
 
     /**
-     * 計測値と、Javadocを読み取る用語集、およびソースがないこと自体を記録する診断。
+     * 計測値と、Javadocを読み取る用語集、ソースがないこと自体を記録する診断、およびソースに置かれた doc-files。
      */
     private static final Set<String> 一致を求めない成果物 =
-            Stream.concat(GeneratedSite.MEASUREMENTS.stream(), Stream.of("glossary-data.js", "diagnostics-data.js"))
+            Stream.concat(GeneratedSite.MEASUREMENTS.stream(), Stream.of("glossary-data.js", "diagnostics-data.js", "doc-files"))
                     .collect(Collectors.toSet());
 
     @Test
@@ -81,5 +82,11 @@ class BytecodeOnlyContractTest {
         assertFalse(bytecodeOnly.contains("\"origin\":\"Javadoc\""), bytecodeOnly);
         // 用語がなくても、用語集のデータそのものは壊れずに出力される
         assertTrue(bytecodeOnly.contains("\"domainPackageRoots\":[\"showcase.domain\"]"), bytecodeOnly);
+    }
+
+    @Test
+    void doc_filesはソースがある場合だけ出力される() {
+        assertTrue(Files.isDirectory(withSourcesSite.resolve("doc-files")));
+        assertFalse(Files.exists(bytecodeOnlySite.resolve("doc-files")));
     }
 }

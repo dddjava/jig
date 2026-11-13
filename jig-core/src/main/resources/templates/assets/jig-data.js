@@ -115,6 +115,9 @@ globalThis.Jig.data = (() => {
         getSourcePath(fqn) {
             return globalThis.glossaryData?.sourcePaths?.[fqn];
         },
+        getSourceDirectory(fqn) {
+            return globalThis.glossaryData?.sourceDirectories?.[fqn];
+        },
     };
 
     const usecase = {

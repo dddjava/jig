@@ -197,6 +197,14 @@ class Element {
         return this._innerHTML;
     }
 
+    // <template> の content。スタブは HTML を解析しないため、innerHTML をそのまま持つ fragment を返す
+    get content() {
+        if (this.tagName !== "template") return undefined;
+        const fragment = new Element("fragment", this.ownerDocument);
+        fragment._innerHTML = this._innerHTML;
+        return fragment;
+    }
+
     set innerHTML(value) {
         this._innerHTML = value ?? "";
         if (value === "" || value === null || value === undefined) {
@@ -217,6 +225,7 @@ class Element {
         if (!child || typeof child !== "object") return child;
         if (child.tagName === "fragment") {
             child.children.forEach(c => { c.parentNode = this; this.children.push(c); });
+            this._innerHTML += child._innerHTML;
         } else {
             child.parentNode = this;
             this.children.push(child);

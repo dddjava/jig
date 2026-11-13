@@ -204,4 +204,31 @@ test.describe('jig-glossary.js', () => {
         });
     });
 
+    test.describe("sourceDirectory", () => {
+        test.afterEach(() => {
+            delete globalThis.glossaryData;
+        });
+
+        test("型・パッケージのFQNでソースのディレクトリを返す", () => {
+            globalThis.glossaryData = {terms: {}, sourceDirectories: {"com.example": "com/example", "com.example.MyClass": "com/example"}};
+            assert.equal(sut.sourceDirectory("com.example"), "com/example");
+            assert.equal(sut.sourceDirectory("com.example.MyClass"), "com/example");
+        });
+
+        test("メソッドFQNは型のディレクトリにフォールバックする", () => {
+            globalThis.glossaryData = {terms: {}, sourceDirectories: {"com.example.MyClass": "com/example"}};
+            assert.equal(sut.sourceDirectory("com.example.MyClass#doSomething()"), "com/example");
+        });
+
+        test("デフォルトパッケージは空文字を返す", () => {
+            globalThis.glossaryData = {terms: {}, sourceDirectories: {"Root": ""}};
+            assert.equal(sut.sourceDirectory("Root"), "");
+        });
+
+        test("ソースがない場合は undefined を返す", () => {
+            globalThis.glossaryData = {terms: {}, sourceDirectories: {}};
+            assert.equal(sut.sourceDirectory("com.example.MyClass"), undefined);
+        });
+    });
+
 });

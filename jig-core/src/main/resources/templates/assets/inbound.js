@@ -539,7 +539,7 @@ const InboundApp = (() => {
         });
 
         if (typeTerm.description) {
-            jigCard.appendChild(Jig.dom.createMarkdownElement(typeTerm.description));
+            jigCard.appendChild(Jig.dom.createMarkdownElement(typeTerm.description, adapter.fqn));
         }
 
         if (adapter.classPath) {

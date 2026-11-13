@@ -219,6 +219,32 @@ globalThis.Jig.util = (() => {
         return result;
     }
 
+    /**
+     * 説明文中の doc-files への相対参照を、出力先の doc-files/ 配下のパスに解決する。
+     * javadoc と同じく、ソースのあるディレクトリを起点にした相対パスとして解決する（../ による親パッケージの参照を含む）。
+     * 出力先の doc-files/ 配下は、ソースの起点からの相対配置をそのまま再現している。
+     *
+     * @param {string} reference - img の src や a の href の値
+     * @param {string} sourceDirectory - ソースの起点からのディレクトリ（'/'区切り。デフォルトパッケージは空文字）
+     * @returns {string | null} doc-files 配下を指す相対参照でなければ null（書き換えない）
+     *
+     * @example
+     * resolveDocFilesPath("doc-files/state.png", "com/example/order");
+     * // => "doc-files/com/example/order/doc-files/state.png"
+     * resolveDocFilesPath("../doc-files/overview.png", "com/example/order");
+     * // => "doc-files/com/example/doc-files/overview.png"
+     */
+    function resolveDocFilesPath(reference, sourceDirectory) {
+        // スキーム付きの URL やルート相対のパスは利用者が意図した場所を指しているので触らない
+        if (reference.startsWith("/") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(reference)) return null;
+        // 解決にだけ使う架空のオリジン。URL の解決規則により ../ はこのルートより上に出ない
+        const origin = "https://jig.invalid";
+        const url = new URL(reference, `${origin}/${sourceDirectory ? sourceDirectory + "/" : ""}`);
+        const directories = url.pathname.split("/").slice(1, -1);
+        if (!directories.includes("doc-files")) return null;
+        return `doc-files${url.pathname}${url.search}${url.hash}`;
+    }
+
     return {
         fqnToId,
         getCommonPrefix,
@@ -232,6 +258,7 @@ globalThis.Jig.util = (() => {
         addToSetMap,
         buildPackageTree,
         flattenPackageTree,
+        resolveDocFilesPath,
     }
 })();
 

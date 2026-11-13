@@ -81,16 +81,40 @@ globalThis.Jig.dom = (() => {
         return null;
     }
 
-    function createMarkdownElement(markdown) {
+    /**
+     * Javadoc 由来の説明文を Markdown として描画する。
+     * @param {string} markdown
+     * @param {string} ownerFqn - 説明文を持つ型/パッケージ/メソッド等のFQN。doc-files への相対参照の起点を決める
+     */
+    function createMarkdownElement(markdown, ownerFqn) {
         const source = markdown != null ? String(markdown) : "";
         const sanitized = sanitizeHtml(parseMarkdown(source));
         // サニタイザ不在（CDN 不達など）で innerHTML に入れるのは危険なので textContent で表示する
         const element = sanitized != null
-            ? createElement("div", {className: "markdown", innerHTML: sanitized})
+            ? createElement("div", {className: "markdown", children: [createDocFilesResolvedFragment(sanitized, ownerFqn)]})
             : createElement("div", {className: "markdown", textContent: source});
         // Javadoc に書いた ```mermaid コードブロックをダイアグラムとして描画する
         globalThis.Jig?.mermaid?.renderMarkdownDiagrams?.(element);
         return element;
+    }
+
+    /**
+     * サニタイズ済み HTML を、doc-files への相対参照を出力先のパスに書き換えた DocumentFragment にする。
+     * img は src が設定された時点で読み込みを始めるため、不活性な template の中で書き換えてから取り出す。
+     */
+    function createDocFilesResolvedFragment(sanitizedHtml, ownerFqn) {
+        const template = document.createElement("template");
+        template.innerHTML = sanitizedHtml;
+        const sourceDirectory = globalThis.Jig.glossary.sourceDirectory(ownerFqn);
+        if (sourceDirectory != null) {
+            for (const [selector, attribute] of [["img[src]", "src"], ["a[href]", "href"]]) {
+                template.content.querySelectorAll(selector).forEach(element => {
+                    const resolved = globalThis.Jig.util.resolveDocFilesPath(element.getAttribute(attribute), sourceDirectory);
+                    if (resolved != null) element.setAttribute(attribute, resolved);
+                });
+            }
+        }
+        return template.content;
     }
 
     // --- CSV utility ---
@@ -221,7 +245,7 @@ globalThis.Jig.dom = (() => {
 
         const children = [signatureEl];
         if (methodTerm.description) {
-            children.push(createMarkdownElement(methodTerm.description));
+            children.push(createMarkdownElement(methodTerm.description, method.fqn));
         }
 
         return createElement("div", {
@@ -1173,7 +1197,7 @@ globalThis.Jig.dom = (() => {
         if (term.description) {
             section.appendChild(createElement("section", {
                 className: "description",
-                children: [createMarkdownElement(term.description)]
+                children: [createMarkdownElement(term.description, packageFqn)]
             }));
         }
         return section;

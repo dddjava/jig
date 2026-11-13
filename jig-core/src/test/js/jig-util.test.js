@@ -271,4 +271,41 @@ test.describe('jig-util.js', () => {
             assert.deepEqual(sut([], getFqn), []);
         });
     });
+
+    test.describe('resolveDocFilesPath', () => {
+        const sut = jigUtil.resolveDocFilesPath;
+
+        for (const [reference, sourceDirectory, expected] of [
+            ['doc-files/state.png', 'com/example/order', 'doc-files/com/example/order/doc-files/state.png'],
+            ['./doc-files/state.png', 'com/example/order', 'doc-files/com/example/order/doc-files/state.png'],
+            ['doc-files/sub/detail.svg', 'com/example/order', 'doc-files/com/example/order/doc-files/sub/detail.svg'],
+            ['../doc-files/overview.png', 'com/example/order', 'doc-files/com/example/doc-files/overview.png'],
+            ['doc-files/x.svg?v=1#part', 'com/example', 'doc-files/com/example/doc-files/x.svg?v=1#part'],
+            ['doc-files/x.png', '', 'doc-files/doc-files/x.png'],
+            ['doc-files/状態.png', 'com/example', 'doc-files/com/example/doc-files/%E7%8A%B6%E6%85%8B.png'],
+        ]) {
+            test(`${reference} を ${sourceDirectory || '(デフォルトパッケージ)'} 起点で ${expected} に解決する`, () => {
+                assert.equal(sut(reference, sourceDirectory), expected);
+            });
+        }
+
+        test('../ を重ねても doc-files/ より上には出ない', () => {
+            assert.equal(sut('../../../../doc-files/x.png', 'com/example'), 'doc-files/doc-files/x.png');
+        });
+
+        for (const reference of [
+            'https://example.com/doc-files/x.png',
+            '//example.com/doc-files/x.png',
+            '/doc-files/x.png',
+            'data:image/png;base64,AAAA',
+            'javascript:alert(1)',
+            'images/x.png',
+            'doc-files',
+            '#section',
+        ]) {
+            test(`doc-files 配下への相対参照でない ${reference} は null を返す`, () => {
+                assert.equal(sut(reference, 'com/example'), null);
+            });
+        }
+    });
 });

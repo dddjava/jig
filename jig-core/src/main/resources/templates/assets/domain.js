@@ -903,7 +903,7 @@ const DomainApp = (() => {
             if (pkgDescription) {
                 section.appendChild(Jig.dom.createElement("section", {
                     className: "jig-card-section description",
-                    children: [Jig.dom.createMarkdownElement(pkgDescription)]
+                    children: [Jig.dom.createMarkdownElement(pkgDescription, pkg.fqn)]
                 }));
             }
 
@@ -979,7 +979,7 @@ const DomainApp = (() => {
             if (typeDescription) {
                 section.appendChild(Jig.dom.createElement("section", {
                     className: "jig-card-section description",
-                    children: [Jig.dom.createMarkdownElement(typeDescription)]
+                    children: [Jig.dom.createMarkdownElement(typeDescription, type.fqn)]
                 }));
             }
 

@@ -234,18 +234,18 @@ test.describe('jig-dom.js', () => {
 
     test.describe('createMarkdownElement', () => {
         test('DIV.markdown を生成する', () => {
-            const el = Jig.dom.createMarkdownElement('plain');
+            const el = Jig.dom.createMarkdownElement('plain', 'com.example.MyClass');
             assert.equal(el.tagName, 'DIV');
             assert.equal(el.className, 'markdown');
         });
 
         test('parseMarkdown の結果を innerHTML に設定する', () => {
-            const el = Jig.dom.createMarkdownElement('# Heading');
+            const el = Jig.dom.createMarkdownElement('# Heading', 'com.example.MyClass');
             assert.equal(el.innerHTML, '<p># Heading</p>');
         });
 
         test('スクリプト実行につながるマークアップはサニタイズされる', () => {
-            const el = Jig.dom.createMarkdownElement('<img src=x onerror=alert(1)><script>alert(2)</script>text');
+            const el = Jig.dom.createMarkdownElement('<img src=x onerror=alert(1)><script>alert(2)</script>text', 'com.example.MyClass');
             assert.equal(el.innerHTML.includes('onerror'), false);
             assert.equal(el.innerHTML.includes('<script'), false);
             assert.equal(el.textContent.includes('text'), true);
@@ -255,7 +255,7 @@ test.describe('jig-dom.js', () => {
             const original = global.DOMPurify;
             global.DOMPurify = undefined;
             try {
-                const el = Jig.dom.createMarkdownElement('<img src=x onerror=alert(1)>text');
+                const el = Jig.dom.createMarkdownElement('<img src=x onerror=alert(1)>text', 'com.example.MyClass');
                 assert.equal(el.querySelector('img'), null);
                 assert.equal(el.textContent, '<img src=x onerror=alert(1)>text');
             } finally {
@@ -271,7 +271,7 @@ test.describe('jig-dom.js', () => {
                 }
             };
             try {
-                const el = Jig.dom.createMarkdownElement('text');
+                const el = Jig.dom.createMarkdownElement('text', 'com.example.MyClass');
                 assert.equal(received, el);
             } finally {
                 delete globalThis.Jig.mermaid;
@@ -279,7 +279,50 @@ test.describe('jig-dom.js', () => {
         });
 
         test('Jig.mermaid が無くても例外にならない', () => {
-            assert.doesNotThrow(() => Jig.dom.createMarkdownElement('text'));
+            assert.doesNotThrow(() => Jig.dom.createMarkdownElement('text', 'com.example.MyClass'));
+        });
+
+        test.describe('doc-files への相対参照', () => {
+            test.afterEach(() => {
+                delete globalThis.glossaryData;
+            });
+
+            test('img と a の doc-files への参照を出力先のパスに書き換える', () => {
+                globalThis.glossaryData = {terms: {}, sourceDirectories: {'com.example.order.Order': 'com/example/order'}};
+                const el = Jig.dom.createMarkdownElement(
+                    '<img src="doc-files/state.png" alt="状態"><a href="../doc-files/overview.html">全体</a>',
+                    'com.example.order.Order');
+                assert.equal(el.querySelector('img').getAttribute('src'), 'doc-files/com/example/order/doc-files/state.png');
+                assert.equal(el.querySelector('img').getAttribute('alt'), '状態');
+                assert.equal(el.querySelector('a').getAttribute('href'), 'doc-files/com/example/doc-files/overview.html');
+            });
+
+            test('メソッドの説明は宣言している型のディレクトリを起点にする', () => {
+                globalThis.glossaryData = {terms: {}, sourceDirectories: {'com.example.order.Order': 'com/example/order'}};
+                const el = Jig.dom.createMarkdownElement('<img src="doc-files/flow.png">', 'com.example.order.Order#place()');
+                assert.equal(el.querySelector('img').getAttribute('src'), 'doc-files/com/example/order/doc-files/flow.png');
+            });
+
+            test('doc-files 以外の参照は書き換えない', () => {
+                globalThis.glossaryData = {terms: {}, sourceDirectories: {'com.example.MyClass': 'com/example'}};
+                const el = Jig.dom.createMarkdownElement(
+                    '<img src="https://example.com/x.png"><a href="#anchor">a</a>', 'com.example.MyClass');
+                assert.equal(el.querySelector('img').getAttribute('src'), 'https://example.com/x.png');
+                assert.equal(el.querySelector('a').getAttribute('href'), '#anchor');
+            });
+
+            test('ソースのディレクトリが分からない場合は書き換えない', () => {
+                globalThis.glossaryData = {terms: {}, sourceDirectories: {}};
+                const el = Jig.dom.createMarkdownElement('<img src="doc-files/x.png">', 'com.example.MyClass');
+                assert.equal(el.querySelector('img').getAttribute('src'), 'doc-files/x.png');
+            });
+
+            test('書き換えてもサニタイズの結果は維持される', () => {
+                globalThis.glossaryData = {terms: {}, sourceDirectories: {'com.example.MyClass': 'com/example'}};
+                const el = Jig.dom.createMarkdownElement('<img src="doc-files/x.png" onerror="alert(1)">', 'com.example.MyClass');
+                assert.equal(el.querySelector('img').getAttribute('src'), 'doc-files/com/example/doc-files/x.png');
+                assert.equal(el.querySelector('img').hasAttribute('onerror'), false);
+            });
         });
     });
 

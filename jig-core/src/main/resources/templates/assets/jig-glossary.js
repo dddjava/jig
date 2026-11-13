@@ -31,8 +31,7 @@ globalThis.Jig.glossary = (() => {
     function sourceLink(fqn) {
         const blobUrlPrefix = globalThis.Jig.data.summary.getGit()?.blobUrlPrefix;
         if (!blobUrlPrefix) return null;
-        const getSourcePath = globalThis.Jig.data.glossary.getSourcePath;
-        const sourcePath = getSourcePath(fqn) ?? getSourcePath(fqn.split('#')[0]);
+        const sourcePath = findWithTypeFallback(globalThis.Jig.data.glossary.getSourcePath, fqn);
         if (!sourcePath) return null;
         return globalThis.Jig.dom.createElement("a", {
             className: "source-link",
@@ -45,6 +44,22 @@ globalThis.Jig.glossary = (() => {
                 "data-i18n-attr": "title",
             },
         });
+    }
+
+    /**
+     * 型/パッケージ/メソッド等のFQNから、ソースのあるディレクトリ（ソースの起点からの相対パス）を返す。
+     * 説明文中の doc-files への相対参照を解決する起点になる。
+     * メソッドFQNは型FQNにフォールバックして解決する。
+     * @param {string} fqn
+     * @return {string | undefined}
+     */
+    function sourceDirectory(fqn) {
+        return findWithTypeFallback(globalThis.Jig.data.glossary.getSourceDirectory, fqn);
+    }
+
+    // メソッド・フィールドのFQN（型FQN#名前）は、それ自体で見つからなければ宣言している型のFQNで引く
+    function findWithTypeFallback(getter, fqn) {
+        return getter(fqn) ?? getter(fqn.split('#')[0]);
     }
 
     /**
@@ -176,6 +191,7 @@ globalThis.Jig.glossary = (() => {
         findTerm,
         hasTerm,
         sourceLink,
+        sourceDirectory,
         typeSimpleName,
         methodSimpleName,
         makeLabels,

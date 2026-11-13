@@ -34,6 +34,7 @@ public class JigDocumentGenerator {
 
     public JigResult generate(JigRepository jigRepository, GitRepositoryInfo gitRepositoryInfo) {
         writer.prepareOutputDirectory();
+        writer.copyDocFiles(jigRepository.docFiles());
 
         var handleResults = generateDocuments(jigRepository);
 

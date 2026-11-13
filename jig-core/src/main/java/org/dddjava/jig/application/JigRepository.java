@@ -8,6 +8,7 @@ import org.dddjava.jig.domain.model.documents.Diagnostic;
 import org.dddjava.jig.domain.model.information.outbound.ExternalAccessorRepositories;
 import org.dddjava.jig.domain.model.information.outbound.other.OtherExternalAccessorRepository;
 import org.dddjava.jig.domain.model.information.types.JigTypes;
+import org.dddjava.jig.domain.model.sources.filesystem.DocFiles;
 import org.dddjava.jig.domain.model.sources.javasources.TypeSourcePaths;
 
 import java.nio.file.Path;
@@ -57,6 +58,11 @@ public interface JigRepository {
             }
 
             @Override
+            public DocFiles docFiles() {
+                return DocFiles.empty();
+            }
+
+            @Override
             public Optional<Path> repositoryRoot() {
                 return Optional.empty();
             }
@@ -83,6 +89,11 @@ public interface JigRepository {
     ExternalAccessorRepositories externalAccessorRepositories();
 
     TypeSourcePaths typeSourcePaths();
+
+    /**
+     * Javadocの doc-files 配下のファイル。ドキュメントの出力先にそのまま配置する。
+     */
+    DocFiles docFiles();
 
     /**
      * 解析対象プロジェクトのリポジトリルート（.gitの親ディレクトリ）。

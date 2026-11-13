@@ -23,7 +23,7 @@ class GlossaryDataAdapterTest {
                 new Term(new TermId("app.Account"), "Account", "desc", TermKind.クラス, TermOrigin.その他)
         ));
 
-        String js = "globalThis.glossaryData = " + GlossaryDataAdapter.buildGlossaryJson(glossary, List.of());
+        String js = "globalThis.glossaryData = " + GlossaryDataAdapter.buildGlossaryJson(glossary, List.of(), Map.of(), Map.of());
 
         assertTrue(js.contains("globalThis.glossaryData = "));
         assertTrue(js.contains("\"app.Account\""));
@@ -40,7 +40,7 @@ class GlossaryDataAdapterTest {
         String json = GlossaryDataAdapter.buildGlossaryJson(glossary, List.of(), Map.of(
                 "app.Account", "src/main/java/app/Account.java",
                 "app.NoJavadoc", "src/main/java/app/NoJavadoc.java"
-        ));
+        ), Map.of());
 
         assertTrue(json.contains("\"sourcePaths\":"));
         assertTrue(json.contains("\"app.Account\":\"src/main/java/app/Account.java\""));
@@ -52,7 +52,7 @@ class GlossaryDataAdapterTest {
         var root = Path.of("/repo").toAbsolutePath();
         var paths = new TypeSourcePaths(
                 Map.of(TypeId.valueOf("example.Foo"), root.resolve("src/main/java/example/Foo.java")),
-                Map.of(PackageId.valueOf("example"), root.resolve("src/main/java/example/package-info.java")));
+                Map.of(PackageId.valueOf("example"), root.resolve("src/main/java/example/package-info.java")), List.of());
 
         var actual = GlossaryDataAdapter.sourcePaths(paths, Optional.of(root));
 
@@ -67,7 +67,7 @@ class GlossaryDataAdapterTest {
         var paths = new TypeSourcePaths(
                 Map.of(TypeId.valueOf("example.Outside"), Path.of("/elsewhere/src/example/Outside.java"),
                         TypeId.valueOf("example.Inside"), root.resolve("src/example/Inside.java")),
-                Map.of());
+                Map.of(), List.of());
 
         var actual = GlossaryDataAdapter.sourcePaths(paths, Optional.of(root));
 
@@ -80,7 +80,7 @@ class GlossaryDataAdapterTest {
         var paths = new TypeSourcePaths(
                 Map.of(TypeId.valueOf("example.Relative"), Path.of("src/example/Relative.java"),
                         TypeId.valueOf("example.Dotted"), root.resolve("src/../src/example/Dotted.java")),
-                Map.of());
+                Map.of(), List.of());
 
         var actual = GlossaryDataAdapter.sourcePaths(paths, Optional.of(root));
 
@@ -93,8 +93,32 @@ class GlossaryDataAdapterTest {
     void リポジトリルートがなければ空マップを返す() {
         var paths = new TypeSourcePaths(
                 Map.of(TypeId.valueOf("example.Foo"), Path.of("/repo/src/example/Foo.java")),
-                Map.of());
+                Map.of(), List.of());
 
         assertEquals(Map.of(), GlossaryDataAdapter.sourcePaths(paths, Optional.empty()));
+    }
+
+    @Test
+    void ソースの起点からのディレクトリをsourceDirectoriesとして書き出す() {
+        var base = Path.of("/repo/src/main/java").toAbsolutePath();
+        var paths = new TypeSourcePaths(
+                Map.of(TypeId.valueOf("example.order.Order"), base.resolve("example/order/Order.java"),
+                        TypeId.valueOf("example.order.Order.Line"), base.resolve("example/order/Order.java"),
+                        TypeId.valueOf("Root"), base.resolve("Root.java"),
+                        TypeId.valueOf("other.Outside"), Path.of("/elsewhere/other/Outside.java").toAbsolutePath()),
+                Map.of(PackageId.valueOf("example.order"), base.resolve("example/order/package-info.java")),
+                List.of(base));
+
+        var actual = GlossaryDataAdapter.sourceDirectories(paths);
+
+        assertEquals(Map.of(
+                "example.order.Order", "example/order",
+                "example.order.Order.Line", "example/order",
+                "Root", "",
+                "example.order", "example/order"), actual);
+
+        String json = GlossaryDataAdapter.buildGlossaryJson(new Glossary(List.of()), List.of(), Map.of(), actual);
+        assertTrue(json.contains("\"sourceDirectories\":"), json);
+        assertTrue(json.contains("\"example.order.Order\":\"example/order\""), json);
     }
 }

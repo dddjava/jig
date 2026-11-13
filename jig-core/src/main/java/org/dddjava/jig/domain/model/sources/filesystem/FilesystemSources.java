@@ -7,7 +7,8 @@ package org.dddjava.jig.domain.model.sources.filesystem;
  */
 public record FilesystemSources(SourceBasePaths sourceBasePaths,
                                 JavaFilePaths javaFilePaths,
-                                ClassFilePaths classFilePaths) {
+                                ClassFilePaths classFilePaths,
+                                DocFiles docFiles) {
 
     public boolean emptyClassSources() {
         return classFilePaths.nothing();

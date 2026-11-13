@@ -39,16 +39,13 @@ public class GlossaryDataAdapter implements DataAdapter {
     public String buildJson(JigRepository jigRepository) {
         var glossary = jigService.glossary(jigRepository);
         var domainPackageRoots = jigService.coreDomainJigTypes(jigRepository).domainPackageRoots();
-        var sourcePaths = sourcePaths(jigRepository.typeSourcePaths(), jigRepository.repositoryRoot());
-        return buildGlossaryJson(glossary, domainPackageRoots, sourcePaths);
-    }
-
-    public static String buildGlossaryJson(Glossary glossary, List<String> domainPackageRoots) {
-        return buildGlossaryJson(glossary, domainPackageRoots, Map.of());
+        var typeSourcePaths = jigRepository.typeSourcePaths();
+        var sourcePaths = sourcePaths(typeSourcePaths, jigRepository.repositoryRoot());
+        return buildGlossaryJson(glossary, domainPackageRoots, sourcePaths, sourceDirectories(typeSourcePaths));
     }
 
     public static String buildGlossaryJson(Glossary glossary, List<String> domainPackageRoots,
-                                           Map<String, String> sourcePaths) {
+                                           Map<String, String> sourcePaths, Map<String, String> sourceDirectories) {
         var map = new LinkedHashMap<String, String>();
         for (var term : glossary.list()) {
             var builder = Json.object("title", term.title())
@@ -60,8 +57,11 @@ public class GlossaryDataAdapter implements DataAdapter {
         }
         var sourcePathsBuilder = Json.object();
         sourcePaths.forEach(sourcePathsBuilder::and);
+        var sourceDirectoriesBuilder = Json.object();
+        sourceDirectories.forEach(sourceDirectoriesBuilder::and);
         return Json.object("terms", Json.object(map))
                 .and("sourcePaths", sourcePathsBuilder)
+                .and("sourceDirectories", sourceDirectoriesBuilder)
                 .and("domainPackageRoots", Json.array(domainPackageRoots))
                 .build();
     }
@@ -80,6 +80,20 @@ public class GlossaryDataAdapter implements DataAdapter {
                 relativePath(root, path).ifPresent(relative -> map.put(typeId.fqn(), relative)));
         typeSourcePaths.packageMap().forEach((packageId, path) ->
                 relativePath(root, path).ifPresent(relative -> map.put(packageId.asText(), relative)));
+        return map;
+    }
+
+    /**
+     * 型・パッケージのFQNから、ソースのあるディレクトリ（ソースの起点からの相対パス）へのマップを作る。
+     * 説明文中の doc-files への相対参照を解決する起点になる。
+     * 親パッケージの doc-files を参照する書き方もあるため、doc-files の有無に関わらず全ての型・パッケージを対象とする。
+     */
+    static Map<String, String> sourceDirectories(TypeSourcePaths typeSourcePaths) {
+        var map = new TreeMap<String, String>();
+        typeSourcePaths.typeMap().forEach((typeId, path) ->
+                typeSourcePaths.sourceDirectory(path).ifPresent(directory -> map.put(typeId.fqn(), directory)));
+        typeSourcePaths.packageMap().forEach((packageId, path) ->
+                typeSourcePaths.sourceDirectory(path).ifPresent(directory -> map.put(packageId.asText(), directory)));
         return map;
     }
 

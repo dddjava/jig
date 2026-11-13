@@ -1,6 +1,7 @@
 package org.dddjava.jig.adapter;
 
 import org.dddjava.jig.domain.model.documents.JigDocument;
+import org.dddjava.jig.domain.model.sources.filesystem.DocFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -74,6 +75,23 @@ public class JigDocumentWriter {
             }
         } catch (IOException e) {
             throw new UncheckedIOException("リソースのコピーに失敗しました。(from:%s to:%s)".formatted(resourcePath, outputPath), e);
+        }
+    }
+
+    /**
+     * Javadocの doc-files 配下のファイルを、ソースと同じ相対配置で {@code doc-files/} 以下にコピーする。
+     * 説明文中の相対参照（{@code doc-files/x.png} や {@code ../doc-files/x.png}）はこの配置を前提に解決する。
+     */
+    public void copyDocFiles(DocFiles docFiles) {
+        Path docFilesRoot = outputDirectory.resolve("doc-files");
+        for (var docFile : docFiles.list()) {
+            Path outputPath = docFilesRoot.resolve(docFile.relativePath());
+            try {
+                Files.createDirectories(outputPath.getParent());
+                Files.copy(docFile.path(), outputPath, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw new UncheckedIOException("doc-filesのコピーに失敗しました。(from:%s to:%s)".formatted(docFile.path(), outputPath), e);
+            }
         }
     }
 

@@ -20,6 +20,7 @@ import org.dddjava.jig.domain.model.information.outbound.other.OtherExternalAcce
 import org.dddjava.jig.domain.model.information.outbound.springdata.SpringDataJdbcStatementsReader;
 import org.dddjava.jig.domain.model.information.types.JigTypes;
 import org.dddjava.jig.domain.model.documents.JigIssue;
+import org.dddjava.jig.domain.model.sources.filesystem.DocFiles;
 import org.dddjava.jig.domain.model.sources.filesystem.FilesystemSources;
 import org.dddjava.jig.domain.model.sources.filesystem.JavaFilePaths;
 import org.dddjava.jig.domain.model.sources.filesystem.SourceBasePaths;
@@ -132,7 +133,7 @@ public class DefaultJigRepositoryFactory {
                     typeSourcePathMap.put(typeId, result.sourcePath());
                 }
             }
-            TypeSourcePaths typeSourcePaths = new TypeSourcePaths(Map.copyOf(typeSourcePathMap), Map.copyOf(packageSourcePathMap));
+            TypeSourcePaths typeSourcePaths = new TypeSourcePaths(Map.copyOf(typeSourcePathMap), Map.copyOf(packageSourcePathMap), sources.sourceBasePaths().javaSourceBasePaths());
 
             Collection<ClassDeclaration> classDeclarations = Objects.requireNonNull(
                     meterRegistry.timer(metricName, "phase", "class_file_parsing").record(() ->
@@ -213,6 +214,11 @@ public class DefaultJigRepositoryFactory {
                     @Override
                     public TypeSourcePaths typeSourcePaths() {
                         return typeSourcePaths;
+                    }
+
+                    @Override
+                    public DocFiles docFiles() {
+                        return sources.docFiles();
                     }
 
                     @Override

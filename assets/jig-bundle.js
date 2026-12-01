@@ -220,6 +220,33 @@ globalThis.Jig.util = (() => {
         return result;
     }
 
+    /**
+     * 説明文中の doc-files への相対参照を、出力先の doc-files/ 配下のパスに解決する。
+     * javadoc と同じく、ソースのあるディレクトリを起点にした相対パスとして解決する（../ による親パッケージの参照を含む）。
+     * 出力先の doc-files/ 配下は、ソースの起点からの相対配置をそのまま再現している。
+     *
+     * @param {string} reference - img の src や a の href の値
+     * @param {string} sourceDirectory - ソースの起点からのディレクトリ（'/'区切り。デフォルトパッケージは空文字）
+     * @returns {string | null} doc-files 配下を指す相対参照でなければ null（書き換えない）
+     *
+     * @example
+     * resolveDocFilesPath("doc-files/state.png", "com/example/order");
+     * // => "doc-files/com/example/order/doc-files/state.png"
+     * resolveDocFilesPath("../doc-files/overview.png", "com/example/order");
+     * // => "doc-files/com/example/doc-files/overview.png"
+     */
+    function resolveDocFilesPath(reference, sourceDirectory) {
+        // スキーム付きの URL やルート相対のパスは利用者が意図した場所を指しているので触らない
+        if (reference.startsWith("/") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(reference)) return null;
+        // 解決にだけ使う架空の URL。ソースの起点を /root/ に置き、../ で起点より上に出たものは書き換えない
+        const rootPath = "/root/";
+        const url = new URL(reference, `https://jig.invalid${rootPath}${sourceDirectory ? sourceDirectory + "/" : ""}`);
+        if (!url.pathname.startsWith(rootPath)) return null;
+        const relativePath = url.pathname.slice(rootPath.length);
+        if (!relativePath.split("/").slice(0, -1).includes("doc-files")) return null;
+        return `doc-files/${relativePath}${url.search}${url.hash}`;
+    }
+
     return {
         fqnToId,
         getCommonPrefix,
@@ -233,6 +260,7 @@ globalThis.Jig.util = (() => {
         addToSetMap,
         buildPackageTree,
         flattenPackageTree,
+        resolveDocFilesPath,
     }
 })();
 
@@ -357,6 +385,9 @@ globalThis.Jig.data = (() => {
         },
         getSourcePath(fqn) {
             return globalThis.glossaryData?.sourcePaths?.[fqn];
+        },
+        getSourceDirectory(fqn) {
+            return globalThis.glossaryData?.sourceDirectories?.[fqn];
         },
     };
 
@@ -567,8 +598,7 @@ globalThis.Jig.glossary = (() => {
     function sourceLink(fqn) {
         const blobUrlPrefix = globalThis.Jig.data.summary.getGit()?.blobUrlPrefix;
         if (!blobUrlPrefix) return null;
-        const getSourcePath = globalThis.Jig.data.glossary.getSourcePath;
-        const sourcePath = getSourcePath(fqn) ?? getSourcePath(fqn.split('#')[0]);
+        const sourcePath = findWithTypeFallback(globalThis.Jig.data.glossary.getSourcePath, fqn);
         if (!sourcePath) return null;
         return globalThis.Jig.dom.createElement("a", {
             className: "source-link",
@@ -581,6 +611,22 @@ globalThis.Jig.glossary = (() => {
                 "data-i18n-attr": "title",
             },
         });
+    }
+
+    /**
+     * 型/パッケージ/メソッド等のFQNから、ソースのあるディレクトリ（ソースの起点からの相対パス）を返す。
+     * 説明文中の doc-files への相対参照を解決する起点になる。
+     * メソッドFQNは型FQNにフォールバックして解決する。
+     * @param {string} fqn
+     * @return {string | undefined}
+     */
+    function sourceDirectory(fqn) {
+        return findWithTypeFallback(globalThis.Jig.data.glossary.getSourceDirectory, fqn);
+    }
+
+    // メソッド・フィールドのFQN（型FQN#名前）は、それ自体で見つからなければ宣言している型のFQNで引く
+    function findWithTypeFallback(getter, fqn) {
+        return getter(fqn) ?? getter(fqn.split('#')[0]);
     }
 
     /**
@@ -712,6 +758,7 @@ globalThis.Jig.glossary = (() => {
         findTerm,
         hasTerm,
         sourceLink,
+        sourceDirectory,
         typeSimpleName,
         methodSimpleName,
         makeLabels,
@@ -806,16 +853,40 @@ globalThis.Jig.dom = (() => {
         return null;
     }
 
-    function createMarkdownElement(markdown) {
+    /**
+     * Javadoc 由来の説明文を Markdown として描画する。
+     * @param {string} markdown
+     * @param {string} ownerFqn - 説明文を持つ型/パッケージ/メソッド等のFQN。doc-files への相対参照の起点を決める
+     */
+    function createMarkdownElement(markdown, ownerFqn) {
         const source = markdown != null ? String(markdown) : "";
         const sanitized = sanitizeHtml(parseMarkdown(source));
         // サニタイザ不在（CDN 不達など）で innerHTML に入れるのは危険なので textContent で表示する
         const element = sanitized != null
-            ? createElement("div", {className: "markdown", innerHTML: sanitized})
+            ? createElement("div", {className: "markdown", children: [createDocFilesResolvedFragment(sanitized, ownerFqn)]})
             : createElement("div", {className: "markdown", textContent: source});
         // Javadoc に書いた ```mermaid コードブロックをダイアグラムとして描画する
         globalThis.Jig?.mermaid?.renderMarkdownDiagrams?.(element);
         return element;
+    }
+
+    /**
+     * サニタイズ済み HTML を、doc-files への相対参照を出力先のパスに書き換えた DocumentFragment にする。
+     * img は src が設定された時点で読み込みを始めるため、不活性な template の中で書き換えてから取り出す。
+     */
+    function createDocFilesResolvedFragment(sanitizedHtml, ownerFqn) {
+        const template = document.createElement("template");
+        template.innerHTML = sanitizedHtml;
+        const sourceDirectory = globalThis.Jig.glossary.sourceDirectory(ownerFqn);
+        if (sourceDirectory != null) {
+            for (const [selector, attribute] of [["img[src]", "src"], ["a[href]", "href"]]) {
+                template.content.querySelectorAll(selector).forEach(element => {
+                    const resolved = globalThis.Jig.util.resolveDocFilesPath(element.getAttribute(attribute), sourceDirectory);
+                    if (resolved != null) element.setAttribute(attribute, resolved);
+                });
+            }
+        }
+        return template.content;
     }
 
     // --- CSV utility ---
@@ -946,7 +1017,7 @@ globalThis.Jig.dom = (() => {
 
         const children = [signatureEl];
         if (methodTerm.description) {
-            children.push(createMarkdownElement(methodTerm.description));
+            children.push(createMarkdownElement(methodTerm.description, method.fqn));
         }
 
         return createElement("div", {
@@ -1898,7 +1969,7 @@ globalThis.Jig.dom = (() => {
         if (term.description) {
             section.appendChild(createElement("section", {
                 className: "description",
-                children: [createMarkdownElement(term.description)]
+                children: [createMarkdownElement(term.description, packageFqn)]
             }));
         }
         return section;

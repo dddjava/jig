@@ -332,6 +332,12 @@ main table thead {
     margin: 0.1em;
 }
 
+/* doc-files の画像は原寸だと説明欄からはみ出すことがあるため、幅に収める */
+.markdown img {
+    max-width: 100%;
+    height: auto;
+}
+
 /* サイドバー＋コンテンツの横並びコンテナ */
 
 .split-view {

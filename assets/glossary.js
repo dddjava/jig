@@ -193,7 +193,7 @@ const GlossaryApp = (() => {
                     tagName: "article",
                 });
                 metaChildren.forEach(child => article.appendChild(child));
-                article.appendChild(Jig.dom.createMarkdownElement(term.description || ""));
+                article.appendChild(Jig.dom.createMarkdownElement(term.description || "", term.fqn));
                 groupSection.appendChild(article);
             });
 

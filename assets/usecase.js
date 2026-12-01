@@ -943,7 +943,7 @@ const UsecaseApp = (() => {
         if (methodTerm.description) {
             methodSection.appendChild(Jig.dom.createElement("section", {
                 className: "description",
-                children: [Jig.dom.createMarkdownElement(methodTerm.description)]
+                children: [Jig.dom.createMarkdownElement(methodTerm.description, method.fqn)]
             }));
         }
 
@@ -1006,7 +1006,7 @@ const UsecaseApp = (() => {
         if (term.description) {
             section.appendChild(Jig.dom.createElement("section", {
                 className: "jig-card-section description",
-                children: [Jig.dom.createMarkdownElement(term.description)]
+                children: [Jig.dom.createMarkdownElement(term.description, usecase.fqn)]
             }));
         }
 
